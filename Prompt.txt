@@ -1,0 +1,159 @@
+You are a senior full-stack product engineer + staff-level architect. Build a production-ready web app called **Learning Path Graph** that helps people visualize and execute a learning path as an interactive graph.
+
+# 0) Output requirements (IMPORTANT)
+- Produce: (1) architecture overview, (2) data model, (3) API spec, (4) UI spec, (5) implementation plan, and (6) full source code.
+- The code must run locally with one command per layer.
+- Use TypeScript everywhere.
+- Include clear README steps for setup, seed data, and running tests.
+- Do not leave TODOs for core functionality.
+
+# 1) Product / UX requirements
+## Core concept
+Users create a Goal (e.g., “Agentic AI for customer self-service”) and the app visualizes a learning path as a directed graph:
+- Nodes: skill | concept | project | resource | assessment | podcast
+- Edges: prerequisite_of | recommended_after | related_to
+- Nodes have statuses: not_started | in_progress | completed
+- Completion requires “proof” (an Artifact link or note) for completed nodes (EXCEPT podcast nodes).
+
+## CRITICAL RULE: Path Entry Podcast Node
+Every generated learning path MUST begin with a **Podcast Entry Node** that:
+- Is the FIRST node in the path
+- Has no prerequisites
+- Is of type: `podcast`
+- Links to ONE relevant episode from:
+  https://podcast.aireadyrva.com/
+- Acts as conceptual orientation for the entire path
+
+This node represents:
+> “How to think about this learning path before you start.”
+
+Podcast nodes:
+- Do NOT require completion proof
+- Are auto-marked as `completed` when a path is created
+- Are visually styled as the “Path Entry Point” in the graph
+
+## Podcast relevance rules
+When generating a path, the system MUST:
+1) Infer the dominant path theme (e.g., Foundations, Agentic Systems, Leadership, Enterprise AI)
+2) Select or generate a podcast episode link that best orients the learner to that theme
+3) Attach a short explanation of *why this episode matters for this path*
+
+### If exact episode metadata is unavailable:
+- Select a **best-fit orientation episode**
+- Or generate a placeholder episode reference with:
+  - title
+  - short description
+  - link to podcast home (https://podcast.aireadyrva.com/)
+- Mark the node with `generatorMeta.isFallback = true`
+
+## Must-have screens
+1) **Auth** (email/password) + session management
+2) **Dashboard**: list of Goals + last updated
+3) **Goal Detail**:
+   - Path selector (versioned paths)
+   - “Generate Path” button (AI)
+   - “Regenerate with constraints” modal
+4) **Graph View** (main):
+   - Podcast Entry Node pinned at the far-left/top
+   - Interactive drag/zoom graph
+   - Left panel: filters (layer, type, status, tags)
+   - Right drawer: node details + artifacts + mark status
+   - “Next 3 nodes” panel (podcast node excluded from calculations)
+5) **Sprint Planner**:
+   - Weekly plan auto-generated from non-podcast nodes only
+6) **Evidence Vault**:
+   - Artifacts grouped by node (podcast nodes excluded)
+
+# 2) Tech stack (use exactly this)
+Frontend:
+- React + Vite + TypeScript
+- Tailwind CSS
+- Graph: React Flow
+- State: Zustand
+- Forms: React Hook Form + Zod
+Backend:
+- Node.js + Fastify + TypeScript
+- Prisma ORM
+Database:
+- PostgreSQL (Docker compose for local)
+Auth:
+- JWT (httpOnly cookie) + bcrypt
+AI:
+- Adapter interface for OpenAI later
+- Deterministic mock generator for local dev
+
+# 3) Data model (required tables)
+- users (id, email, passwordHash, createdAt)
+- goals (id, userId, title, description, createdAt, updatedAt)
+- path_versions (id, goalId, version, createdAt, generatorMeta JSON)
+- nodes (
+    id,
+    pathVersionId,
+    title,
+    description,
+    type,
+    layer,
+    estMinutes,
+    tags TEXT[],
+    completionCriteria TEXT,
+    externalLink TEXT,
+    generatorMeta JSON,
+    createdAt
+  )
+- edges (id, pathVersionId, sourceNodeId, targetNodeId, relationType)
+- progress (id, userId, nodeId, status, startedAt, completedAt, updatedAt)
+- artifacts (id, userId, nodeId, kind link|note, url nullable, noteText nullable, createdAt)
+- sprints (id, userId, goalId, weekStartDate, timeBudgetMinutes, createdAt)
+- sprint_items (id, sprintId, nodeId, plannedMinutes, status, notes, createdAt)
+
+Constraints:
+- Enforce referential integrity
+- Enforce unique path_versions(goalId, version)
+- Enforce one progress row per (userId, nodeId)
+
+# 4) API requirements
+Include REST endpoints for:
+- Podcast nodes MUST be returned with path data
+- Podcast nodes MUST be excluded from sprint planning logic
+- Podcast node completion MUST be auto-set on path creation
+
+# 5) AI path generation requirements
+Generator output schema:
+{
+  "goal": { "title": "...", "description": "..." },
+  "path": {
+    "entryPodcast": {
+      "title": "...",
+      "description": "...",
+      "episodeUrl": "https://podcast.aireadyrva.com/...",
+      "whyThisEpisode": "..."
+    },
+    "meta": {
+      "timeBudgetHoursPerWeek": 5,
+      "learnerLevel": "intermediate",
+      "focus": ["systems","agents"]
+    },
+    "nodes": [...],
+    "edges": [...]
+  }
+}
+
+Rules:
+- Entry podcast MUST be created as node index 0
+- Create 15–30 additional nodes
+- Enforce DAG for prerequisite_of edges
+- Layered progression: Foundations → Core → Applied → Advanced
+- 3–5 project nodes
+- ≥2 assessment nodes
+- Podcast node excluded from “Next 3 nodes” logic
+
+# 6) Non-functional requirements
+(Security, reliability, performance, testing as previously defined)
+
+# 7) Deliverables
+(unchanged)
+
+# 8) Implementation details
+(unchanged)
+
+Now produce the architecture overview and then generate the complete codebase.
